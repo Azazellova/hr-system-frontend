@@ -1,0 +1,6 @@
+export const fullName = (person = {}) => [person.lastName, person.firstName, person.middleName].filter(Boolean).join(' ') || 'Сотрудник';
+export const dateRu = (value) => value ? new Date(value).toLocaleDateString('ru-RU') : '—';
+export const moneyRu = (value) => value == null ? '—' : new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(value);
+export const requestTypeRu = (type) => ({ HIRING:'Приём на работу', TRANSFER:'Перевод', INCREASE:'Повышение', DISMISSAL:'Увольнение', VACATION:'Отпуск', SICK_LEAVE:'Больничный' }[type] || type || 'Заявка');
+export const statusRu = (status) => ({ PENDING:'На рассмотрении', APPROVED:'Согласована', REJECTED:'Отклонена', COMPLETED:'Завершена' }[status] || status || 'Неизвестно');
+export const statusColor = (status) => ({ PENDING:'gold', APPROVED:'green', REJECTED:'red', COMPLETED:'blue' }[status] || 'default');
