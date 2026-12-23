@@ -24,7 +24,7 @@ npm run dev
 
 3. Open `http://localhost:5173`.
 
-Vite proxies `/auth`, `/employees`, `/departments`, `/positions`, `/hr` and `/api` to the Gateway. For a deployed frontend, set `VITE_API_URL` to the public Gateway URL and configure CORS or serve the frontend through the same origin.
+Vite proxies `/auth`, `/employees`, `/departments`, `/positions`, `/hr`, `/api` and `/public` to the Gateway. For a deployed frontend, set `VITE_API_URL` to the public Gateway URL and configure CORS or serve the frontend through the same origin.
 
 ## API architecture
 
@@ -36,27 +36,21 @@ src/api/
   cache/queryKeys.js         Centralized cache keys
 ```
 
-The current backend uses `X-Employee-Id` and `X-Session-Id` headers, not a Bearer token. The transport client reads the session created by `/auth/login` from `sessionStorage` and attaches those headers to protected requests.
+The frontend uses `X-Employee-Id` and `X-Session-Id` headers. The transport client reads the session created by `/auth/login` from `sessionStorage` and attaches those headers to protected requests.
 
-## Implemented screens
+## Implemented screens and interactions
 
-- Login
-- Employee dashboard, profile, requests and documents
-- HR dashboard, request processing, employee registry/editing and organization overview
-- Manager approval screen placeholder
-- Resume submission form placeholder
+- Login and candidate application form. The candidate enters their name, email, phone and desired position; the frontend generates an application PDF from these fields. A personal CV file and free-form “about me” text are not requested.
+- Employee dashboard, profile, requests and documents.
+- HR dashboard, request processing, employee registry/editing and organization structure.
+- Manager approval screen.
+- Profile displays an approved vacation or sick-leave period with its end date. The work status is shown as “Не работает” during approved absence and after dismissal.
+- Employee and HR request lists open request details, including the applicant and available decision information.
+- Documents open their full details on click.
+- Organization structure is displayed as an expandable tree of departments and positions.
 
-## Backend integration gaps
+## Important integration note
 
-The frontend reflects the API that exists in this repository. Three requested flows need backend work before they can be fully operational:
+All changes in this delivery are limited to the `frontend/` directory. Backend services, API contracts and database schemas have not been changed. The candidate form uses the existing `POST /public/resumes` endpoint and sends a generated PDF containing the submitted application fields because the current endpoint requires a `file` multipart field. No user-provided resume is uploaded.
 
-1. **Manager role and approval stage.** Auth Service currently supports only role IDs `1` (HR) and `2` (employee). `SessionAuthFilter` rejects other roles. There is no manager-specific approval endpoint or request status for an intermediate manager decision. The manager screen is therefore a placeholder until these contracts are implemented.
-2. **Resume submission.** There is no public endpoint for uploading a resume. The login screen contains the intended UI and explains that submission is not yet connected.
-3. **HR approval vs manager approval.** Existing `/hr/requests/{id}/approve` and `/reject` endpoints are HR operations. They cannot safely be reused for a manager without changing server-side authorization and the workflow.
-
-## Notes
-
-- HR role ID: `1`.
-- Employee role ID: `2`.
-- The API Gateway is the only base URL used by the frontend.
-- No mock API data is silently substituted when backend requests fail.
+No mock API data is silently substituted when backend requests fail.
