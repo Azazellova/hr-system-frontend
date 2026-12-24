@@ -15,6 +15,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requestsApi } from "../api/endpoints/requests.api";
 import { employeesApi } from "../api/endpoints/employees.api";
+import { organizationApi } from "../api/endpoints/organization.api";
 import { queryKeys } from "../api/cache/queryKeys";
 import PageHeader from "../components/PageHeader";
 import RequestStatus from "../components/RequestStatus";
@@ -22,6 +23,7 @@ import SolarIcon from "../components/SolarIcon";
 import { dateRu, fullName, requestTypeRu } from "../utils/format";
 
 const types = [
+  { value: "HIRING", label: "Приём на работу" },
   { value: "VACATION", label: "Отпуск" },
   { value: "SICK_LEAVE", label: "Больничный" },
   { value: "TRANSFER", label: "Перевод" },
@@ -60,14 +62,23 @@ export default function RequestsPage({ session }) {
     onError: (e) => message.error(e.userMessage || "Не удалось создать заявку"),
   });
   const type = Form.useWatch("type", form);
+  const selectedDepartmentId = Form.useWatch("departmentId", form);
+  const departments = useQuery({
+    queryKey: queryKeys.departments,
+    queryFn: organizationApi.departments,
+  });
+  const positions = useQuery({
+    queryKey: ["positions", selectedDepartmentId],
+    queryFn: () => organizationApi.positions(selectedDepartmentId),
+    enabled: true,
+  });
   const submit = (v) => {
     const payload = {
+      ...v,
       employeeId: session.employeeId,
-      reason: v.reason,
       startDate: v.startDate?.format("YYYY-MM-DD"),
       endDate: v.endDate?.format("YYYY-MM-DD"),
-      ...(v.departmentId ? { departmentId: Number(v.departmentId) } : {}),
-      ...(v.positionId ? { positionId: Number(v.positionId) } : {}),
+      birthDate: v.birthDate?.format("YYYY-MM-DD"),
     };
     create.mutate({ type: v.type, payload });
   };
@@ -207,13 +218,54 @@ export default function RequestsPage({ session }) {
           >
             <Select options={types} />
           </Form.Item>
-          <Form.Item
-            name="startDate"
-            label="Дата начала"
-            rules={[{ required: true, message: "Укажите дату" }]}
-          >
-            <DatePicker style={{ width: "100%" }} format="DD.MM.YYYY" />
-          </Form.Item>
+          {type === "HIRING" && (
+            <>
+              <Form.Item name="lastName" label="Фамилия" rules={[{ required: true, min: 2, max: 100 }]}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="firstName" label="Имя" rules={[{ required: true, min: 2, max: 100 }]}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="middleName" label="Отчество" rules={[{ max: 100 }]}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="birthDate" label="Дата рождения" rules={[{ required: true }]}>
+                <DatePicker style={{ width: "100%" }} format="DD.MM.YYYY" />
+              </Form.Item>
+              <Form.Item name="phone" label="Телефон" rules={[{ required: true, pattern: /^(?:\+7|8)[\s\-]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}$/ }]}>
+                <Input placeholder="+7 900 000-00-00" />
+              </Form.Item>
+              <Form.Item name="email" label="Email" rules={[{ type: "email" }, { max: 150 }]}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="address" label="Адрес" rules={[{ max: 255 }]}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="workSchedule" label="График работы" rules={[{ max: 100 }]}>
+                <Input placeholder="5/2" />
+              </Form.Item>
+              <Form.Item name="departmentId" label="Подразделение" rules={[{ required: true }]}>
+                <Select options={(departments.data || []).map((d) => ({ value: d.id, label: d.name }))} />
+              </Form.Item>
+              <Form.Item name="positionId" label="Должность" rules={[{ required: true }]}>
+                <Select disabled={!selectedDepartmentId} options={(positions.data || []).map((p) => ({ value: p.id, label: p.name }))} />
+              </Form.Item>
+            </>
+          )}
+          {type !== "HIRING" && (
+            <Form.Item
+              name="startDate"
+              label={type === "DISMISSAL" ? "Дата увольнения" : "Дата начала"}
+              rules={[{ required: true, message: "Укажите дату" }]}
+            >
+              <DatePicker style={{ width: "100%" }} format="DD.MM.YYYY" />
+            </Form.Item>
+          )}
+          {type === "HIRING" && (
+            <Form.Item name="startDate" label="Дата приёма" rules={[{ required: true, message: "Укажите дату приёма" }]}>
+              <DatePicker style={{ width: "100%" }} format="DD.MM.YYYY" />
+            </Form.Item>
+          )}
           {["VACATION", "SICK_LEAVE"].includes(type) && (
             <Form.Item
               name="endDate"
@@ -225,29 +277,17 @@ export default function RequestsPage({ session }) {
           )}
           {type === "TRANSFER" && (
             <>
-              <Form.Item
-                name="departmentId"
-                label="ID нового подразделения"
-                rules={[{ required: true }]}
-              >
-                <Input type="number" />
+              <Form.Item name="departmentId" label="Новое подразделение" rules={[{ required: true }]}>
+                <Select options={(departments.data || []).map((d) => ({ value: d.id, label: d.name }))} />
               </Form.Item>
-              <Form.Item
-                name="positionId"
-                label="ID новой должности"
-                rules={[{ required: true }]}
-              >
-                <Input type="number" />
+              <Form.Item name="positionId" label="Новая должность" rules={[{ required: true }]}>
+                <Select disabled={!selectedDepartmentId} options={(positions.data || []).map((p) => ({ value: p.id, label: p.name }))} />
               </Form.Item>
             </>
           )}
           {type === "INCREASE" && (
-            <Form.Item
-              name="positionId"
-              label="ID новой должности"
-              rules={[{ required: true }]}
-            >
-              <Input type="number" />
+            <Form.Item name="positionId" label="Новая должность" rules={[{ required: true }]}>
+              <Select options={(positions.data || []).map((p) => ({ value: p.id, label: p.name }))} />
             </Form.Item>
           )}
           <Form.Item

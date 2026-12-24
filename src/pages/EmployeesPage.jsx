@@ -155,8 +155,18 @@ export default function EmployeesPage() {
   const submit = (v) => {
     const payload = {
       ...v,
-      departmentId: v.departmentId ? Number(v.departmentId) : null,
-      positionId: v.positionId ? Number(v.positionId) : null,
+      departmentId: v.departmentId == null || v.departmentId === "" ? null : Number(v.departmentId),
+      positionId: v.positionId == null || v.positionId === "" ? null : Number(v.positionId),
+      middleName: v.middleName || "",
+      birthDate: v.birthDate || "",
+      phone: v.phone || "",
+      email: v.email || "",
+      address: v.address || "",
+      employmentDate: v.employmentDate || "",
+      dismissalDate: v.dismissalDate || "",
+      employmentStatus: v.employmentStatus || "",
+      workSchedule: v.workSchedule || "",
+      isActive: Boolean(v.isActive),
     };
     update.mutate({ id: editing?.employeeId, payload });
   };
@@ -220,33 +230,48 @@ export default function EmployeesPage() {
             <Form.Item
               name="lastName"
               label="Фамилия"
-              rules={[{ required: true }]}
+              rules={[
+                { required: true, min: 2, max: 100 },
+                { pattern: /^[\p{L}\p{M}][\p{L}\p{M}'’\- ]*[\p{L}\p{M}]$/u, message: "Введите корректную фамилию" },
+              ]}
             >
               <Input />
             </Form.Item>
             <Form.Item
               name="firstName"
               label="Имя"
-              rules={[{ required: true }]}
+              rules={[
+                { required: true, min: 2, max: 100 },
+                { pattern: /^[\p{L}\p{M}][\p{L}\p{M}'’\- ]*[\p{L}\p{M}]$/u, message: "Введите корректное имя" },
+              ]}
             >
               <Input />
             </Form.Item>
-            <Form.Item name="middleName" label="Отчество">
+            <Form.Item name="middleName" label="Отчество" rules={[
+              { max: 100 },
+              { pattern: /^$|^[\p{L}\p{M}][\p{L}\p{M}'’\- ]*[\p{L}\p{M}]$/u, message: "Введите корректное отчество" },
+            ]}>
               <Input />
             </Form.Item>
             <Form.Item name="birthDate" label="Дата рождения">
               <Input type="date" />
             </Form.Item>
-            <Form.Item name="phone" label="Телефон">
-              <Input />
+            <Form.Item name="phone" label="Телефон" rules={[
+              { required: true, message: "Укажите телефон" },
+              { pattern: /^(?:\+7|8)[\s\-]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}$/, message: "Введите телефон в формате +7 или 8" },
+            ]}>
+              <Input placeholder="+7 900 000-00-00" />
             </Form.Item>
-            <Form.Item name="email" label="Email">
+            <Form.Item name="email" label="Email" rules={[{ type: "email" }, { max: 150 }]}>
               <Input type="email" />
             </Form.Item>
-            <Form.Item name="address" label="Адрес">
+            <Form.Item name="address" label="Адрес" rules={[{ max: 255 }, { pattern: /^[^\x00-\x1F\x7F]*$/, message: "Адрес содержит недопустимые символы" }]}>
               <Input />
             </Form.Item>
             <Form.Item name="employmentDate" label="Дата приёма">
+              <Input type="date" />
+            </Form.Item>
+            <Form.Item name="dismissalDate" label="Дата увольнения">
               <Input type="date" />
             </Form.Item>
             <Form.Item name="departmentId" label="Подразделение">
