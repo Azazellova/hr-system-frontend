@@ -43,11 +43,6 @@ export default function RequestsPage({ session }) {
     queryKey: queryKeys.employee(session.employeeId),
     queryFn: () => employeesApi.get(session.employeeId),
   });
-  const detail = useQuery({
-    queryKey: ["request", selected?.id],
-    queryFn: () => requestsApi.get(selected.id),
-    enabled: !!selected?.id,
-  });
   const create = useMutation({
     mutationFn: ({ type, payload }) => requestsApi.create(type, payload),
     onSuccess: () => {
@@ -111,7 +106,7 @@ export default function RequestsPage({ session }) {
       ),
     },
   ];
-  const request = detail.data || selected;
+  const request = selected;
   return (
     <>
       <PageHeader
@@ -150,7 +145,6 @@ export default function RequestsPage({ session }) {
         open={!!selected}
         onCancel={() => setSelected(null)}
         footer={<Button onClick={() => setSelected(null)}>Закрыть</Button>}
-        confirmLoading={detail.isLoading}
       >
         <Descriptions column={1} bordered size="small">
           <Descriptions.Item label="Кто подал заявку">

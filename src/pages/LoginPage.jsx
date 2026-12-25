@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Alert, Button, Form, Input, Typography, message, Modal } from "antd";
-import { useMutation } from "@tanstack/react-query";
-import { resumeApi } from "../api/endpoints/resume.api";
+import { Alert, Button, Form, Input, Typography, message, Modal, DatePicker, Select } from "antd";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { requestsApi } from "../api/endpoints/requests.api";
+import { organizationApi } from "../api/endpoints/organization.api";
+import { queryKeys } from "../api/cache/queryKeys";
 import { useNavigate } from "react-router-dom";
 import { authApi } from "../api/endpoints/auth.api";
 import SolarIcon from "../components/SolarIcon";
@@ -11,130 +13,46 @@ export default function LoginPage() {
   const [resumeOpen, setResumeOpen] = useState(false);
   const [error, setError] = useState("");
   const [resumeForm] = Form.useForm();
-  const resume = useMutation({
-    mutationFn: resumeApi.submit,
-    onSuccess: () => {
-      message.success("Анкета отправлена. Спасибо за отклик!");
+  const selectedDepartmentId = Form.useWatch("departmentId", resumeForm);
+  const departments = useQuery({
+    queryKey: queryKeys.departments,
+    queryFn: organizationApi.publicDepartments,
+    enabled: resumeOpen,
+  });
+  const positions = useQuery({
+    queryKey: ["positions", selectedDepartmentId],
+    queryFn: () => organizationApi.publicPositions(selectedDepartmentId),
+    enabled: resumeOpen && !!selectedDepartmentId,
+  });
+  const hiring = useMutation({
+    mutationFn: (values) => requestsApi.createPublicHiring(values),
+
+    onSuccess: (data) => {
+      message.success(
+        `Заявка на приём отправлена. Номер заявки: ${data.id ?? "—"}`
+      );
       setResumeOpen(false);
       resumeForm.resetFields();
     },
-    onError: (e) =>
-      message.error(e.userMessage || "Не удалось отправить резюме"),
+
+    onError: (e) => {
+      message.error(e.userMessage || "Не удалось отправить заявку на приём");
+    },
   });
-  const createApplicationPdf = async (values) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1240;
-    canvas.height = 1754;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#222629";
-    ctx.font = "bold 54px Arial";
-    ctx.fillText("Анкета кандидата", 100, 150);
-    ctx.fillStyle = "#61892f";
-    ctx.fillRect(100, 190, 1040, 5);
-    const rows = [
-      ["ФИО", values.fullName],
-      ["Электронная почта", values.email],
-      ["Телефон", values.phone],
-      ["Желаемая должность", values.desiredPosition],
-    ];
-    let y = 310;
-    rows.forEach(([label, value]) => {
-      ctx.fillStyle = "#7b847b";
-      ctx.font = "26px Arial";
-      ctx.fillText(label, 100, y);
-      ctx.fillStyle = "#222629";
-      ctx.font = "bold 34px Arial";
-      const text = String(value || "Не указано");
-      const maxWidth = 1040;
-      const words = text.split(" ");
-      let line = "";
-      let lineY = y + 58;
-      words.forEach((word) => {
-        const candidate = line ? `${line} ${word}` : word;
-        if (ctx.measureText(candidate).width > maxWidth && line) {
-          ctx.fillText(line, 100, lineY);
-          line = word;
-          lineY += 44;
-        } else line = candidate;
-      });
-      if (line) ctx.fillText(line, 100, lineY);
-      y = lineY + 115;
-    });
-    ctx.fillStyle = "#929991";
-    ctx.font = "22px Arial";
-    ctx.fillText(
-      `Дата заполнения: ${new Date().toLocaleDateString("ru-RU")}`,
-      100,
-      1600,
-    );
-    const jpeg = canvas.toDataURL("image/jpeg", 0.92).split(",")[1];
-    const binary = atob(jpeg);
-    const imageBytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++)
-      imageBytes[i] = binary.charCodeAt(i);
-    const enc = new TextEncoder();
-    const chunks = [];
-    const offsets = [0];
-    let length = 0;
-    const push = (part) => {
-      const bytes = typeof part === "string" ? enc.encode(part) : part;
-      chunks.push(bytes);
-      length += bytes.length;
+  const submitHiring = async (values) => {
+    const payload = {
+      ...values,
+      birthDate: values.birthDate?.format("YYYY-MM-DD"),
+      startDate: values.startDate?.format("YYYY-MM-DD"),
+      departmentId: Number(values.departmentId),
+      positionId: Number(values.positionId),
+      reason: values.reason.trim(),
     };
-    push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-    const objects = [
-      "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
-      "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
-      "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
-    ];
-    objects.forEach((obj, index) => {
-      offsets[index + 1] = length;
-      push(obj);
-    });
-    offsets[4] = length;
-    push(
-      `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imageBytes.length} >>\nstream\n`,
-    );
-    push(imageBytes);
-    push("\nendstream\nendobj\n");
-    offsets[5] = length;
-    const stream = "q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n";
-    push(
-      `5 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`,
-    );
-    const xrefOffset = length;
-    push(
-      `xref\n0 6\n0000000000 65535 f \n${offsets
-        .slice(1)
-        .map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`)
-        .join(
-          "",
-        )}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`,
-    );
-    const pdfBytes = new Uint8Array(length);
-    let cursor = 0;
-    chunks.forEach((chunk) => {
-      pdfBytes.set(chunk, cursor);
-      cursor += chunk.length;
-    });
-    return new File([pdfBytes], "anketa-kandidata.pdf", {
-      type: "application/pdf",
-    });
-  };
-  const submitResume = async (values) => {
+
     try {
-      const file = await createApplicationPdf(values);
-      const data = new FormData();
-      data.append("fullName", values.fullName);
-      data.append("email", values.email);
-      data.append("phone", values.phone);
-      data.append("message", `Желаемая должность: ${values.desiredPosition}`);
-      data.append("file", file);
-      resume.mutate(data);
+      await hiring.mutateAsync(payload);
     } catch (e) {
-      message.error("Не удалось подготовить анкету. Попробуйте ещё раз.");
+      // Ошибка уже обрабатывается в onError мутации.
     }
   };
   const login = useMutation({
@@ -258,11 +176,10 @@ export default function LoginPage() {
             icon={<SolarIcon name="file-send" size={19} />}
             onClick={() => setResumeOpen(true)}
           >
-            Отправить резюме на работу
+            Откликнуться на вакансию
           </Button>
           <div className="login-note">
-            <SolarIcon name="shield-check" size={17} /> Ваши данные защищены и
-            доступны только авторизованным пользователям
+            <SolarIcon name="shield-check" size={17} /> Данные будут переданы в кадровую службу для рассмотрения заявки
           </div>
         </div>
         <div className="login-copyright">
@@ -270,7 +187,7 @@ export default function LoginPage() {
         </div>
       </div>
       <Modal
-        title="Отклик на вакансию"
+        title="Заявка на приём на работу"
         open={resumeOpen}
         onCancel={() => {
           setResumeOpen(false);
@@ -278,62 +195,73 @@ export default function LoginPage() {
         }}
         footer={null}
         destroyOnClose
+        width={620}
       >
         <Typography.Paragraph type="secondary">
-          Укажите основные данные для связи и желаемую должность. Система
-          сформирует анкету автоматически — прикреплять собственное резюме не
-          нужно.
+          Заполните данные кандидата и выберите подразделение и должность.
+          Сотрудник будет создан только после одобрения заявки кадровым специалистом.
         </Typography.Paragraph>
         <Form
           form={resumeForm}
           layout="vertical"
           style={{ marginTop: 18 }}
-          onFinish={submitResume}
+          onFinish={submitHiring}
         >
-          <Form.Item
-            label="ФИО"
-            name="fullName"
-            rules={[
-              { required: true, message: "Укажите ФИО" },
-              { min: 2, max: 180, message: "От 2 до 180 символов" },
-            ]}
-          >
-            <Input placeholder="Иванов Иван Иванович" />
+          <Form.Item label="Фамилия" name="lastName" rules={[{ required: true, min: 2, max: 100, message: "Укажите фамилию (от 2 до 100 символов)" }]}>
+            <Input placeholder="Иванов" />
           </Form.Item>
-          <Form.Item
-            label="Электронная почта"
-            name="email"
-            rules={[
-              { required: true, message: "Укажите электронную почту" },
-              { type: "email", message: "Проверьте адрес электронной почты" },
-            ]}
-          >
-            <Input placeholder="name@example.com" />
+          <Form.Item label="Имя" name="firstName" rules={[{ required: true, min: 2, max: 100, message: "Укажите имя (от 2 до 100 символов)" }]}>
+            <Input placeholder="Иван" />
           </Form.Item>
-          <Form.Item
-            label="Телефон"
-            name="phone"
-            rules={[{ required: true, message: "Укажите номер телефона" }]}
-          >
+          <Form.Item label="Отчество" name="middleName" rules={[{ max: 100, message: "Не более 100 символов" }]}>
+            <Input placeholder="Иванович" />
+          </Form.Item>
+          <Form.Item label="Дата рождения" name="birthDate" rules={[{ required: true, message: "Укажите дату рождения" }]}>
+            <DatePicker style={{ width: "100%" }} format="DD.MM.YYYY" />
+          </Form.Item>
+          <Form.Item label="Телефон" name="phone" rules={[
+            { required: true, message: "Укажите номер телефона" },
+            { pattern: /^(?:\+7|8)[\s\-]?\(?\d{3}\)?[\s\-]?\d{3}[\s\-]?\d{2}[\s\-]?\d{2}$/, message: "Формат: +7 900 000-00-00" },
+          ]}>
             <Input placeholder="+7 900 000-00-00" />
           </Form.Item>
-          <Form.Item
-            label="Желаемая должность"
-            name="desiredPosition"
-            rules={[
-              { required: true, message: "Укажите желаемую должность" },
-              { max: 120, message: "Не более 120 символов" },
-            ]}
-          >
-            <Input placeholder="Например, менеджер по продажам" />
+          <Form.Item label="Электронная почта" name="email" rules={[{ type: "email", message: "Проверьте адрес электронной почты" }, { max: 150 }]}>
+            <Input placeholder="name@example.com" />
           </Form.Item>
-          <Button
-            type="primary"
-            block
-            htmlType="submit"
-            loading={resume.isPending}
-          >
-            Отправить анкету
+          <Form.Item label="Адрес проживания" name="address" rules={[{ required: true, whitespace: true, message: "Укажите адрес проживания" }, { max: 255, message: "Не более 255 символов" }]}>
+            <Input placeholder="Город, улица, дом" />
+          </Form.Item>
+          <Form.Item label="График работы" name="workSchedule" rules={[{ max: 100 }]}>
+            <Input placeholder="5/2, полный рабочий день" />
+          </Form.Item>
+          <Form.Item label="Подразделение" name="departmentId" rules={[{ required: true, message: "Выберите подразделение" }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              loading={departments.isLoading}
+              placeholder="Выберите подразделение"
+              options={(departments.data || []).map((d) => ({ value: d.id, label: d.name }))}
+              onChange={() => resumeForm.setFieldValue("positionId", undefined)}
+            />
+          </Form.Item>
+          <Form.Item label="Должность" name="positionId" rules={[{ required: true, message: "Выберите должность" }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              disabled={!selectedDepartmentId}
+              loading={positions.isLoading}
+              placeholder="Сначала выберите подразделение"
+              options={(positions.data || []).map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </Form.Item>
+          <Form.Item label="Предполагаемая дата приёма" name="startDate" rules={[{ required: true, message: "Укажите предполагаемую дату приёма" }]}>
+            <DatePicker style={{ width: "100%" }} format="DD.MM.YYYY" />
+          </Form.Item>
+          <Form.Item label="Основание / комментарий" name="reason" rules={[{ required: true, whitespace: true, max: 500, message: "Укажите основание (до 500 символов)" }]}>
+            <Input.TextArea rows={3} maxLength={500} showCount placeholder="Например, отклик на открытую вакансию" />
+          </Form.Item>
+          <Button type="primary" block htmlType="submit" loading={hiring.isPending}>
+            Отправить заявку
           </Button>
         </Form>
       </Modal>

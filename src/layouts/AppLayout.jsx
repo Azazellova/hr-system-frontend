@@ -11,7 +11,6 @@ export default function AppLayout({ session, employee, children }) {
   const location = useLocation();
   const roleId = Number(session?.roleId);
   const isHr = roleId === 1;
-  const isManager = roleId === 3;
   const isAdmin = roleId === 4;
   const items = [
     { key: "/app", icon: <SolarIcon name="widget-2" />, label: "Обзор" },
@@ -30,15 +29,6 @@ export default function AppLayout({ session, employee, children }) {
       icon: <SolarIcon name="folder-with-files" />,
       label: "Документы",
     },
-    ...(isManager
-      ? [
-          {
-            key: "/app/manager",
-            icon: <SolarIcon name="clipboard-check" />,
-            label: "Согласование",
-          },
-        ]
-      : []),
     ...(isHr || isAdmin
       ? [
           { type: "divider" },

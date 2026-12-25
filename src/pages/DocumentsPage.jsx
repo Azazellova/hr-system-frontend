@@ -14,7 +14,7 @@ import { documentsApi } from "../api/endpoints/documents.api";
 import { queryKeys } from "../api/cache/queryKeys";
 import PageHeader from "../components/PageHeader";
 import SolarIcon from "../components/SolarIcon";
-import { dateRu } from "../utils/format";
+import { dateRu, documentTypeRu } from "../utils/format";
 
 export default function DocumentsPage({ session }) {
   const [selected, setSelected] = useState(null);
@@ -22,13 +22,11 @@ export default function DocumentsPage({ session }) {
     queryKey: queryKeys.documents(session.employeeId),
     queryFn: () => documentsApi.byEmployee(session.employeeId),
   });
-  const detail = useQuery({
-    queryKey: ["document", selected?.documentId],
-    queryFn: () => documentsApi.get(selected.documentId),
-    enabled: !!selected?.documentId,
-  });
+  // The employee document-list endpoint already returns the complete DocumentResponse,
+  // including content. Reusing it also avoids a second GET by documentId that the
+  // current employee access policy does not authorize.
   const openDocument = (record) => setSelected(record);
-  const document = detail.data || selected;
+  const document = selected;
   const columns = [
     {
       title: "Документ",
@@ -46,7 +44,7 @@ export default function DocumentsPage({ session }) {
         </button>
       ),
     },
-    { title: "Тип", dataIndex: "documentType" },
+    { title: "Тип", dataIndex: "documentType", render: documentTypeRu },
     { title: "Дата создания", dataIndex: "creationDate", render: dateRu },
     { title: "Статус", dataIndex: "status" },
     {
@@ -89,24 +87,18 @@ export default function DocumentsPage({ session }) {
         footer={<Button onClick={() => setSelected(null)}>Закрыть</Button>}
         width={760}
       >
-        {detail.isLoading ? (
+        {docs.isLoading ? (
           <Skeleton active />
         ) : (
           <>
             <Typography.Paragraph type="secondary">
               Создан: {dateRu(document?.creationDate)} · Тип:{" "}
-              {document?.documentType || "—"} · Статус:{" "}
+              {documentTypeRu(document?.documentType)} · Статус:{" "}
               {document?.status || "—"}
             </Typography.Paragraph>
             <div className="document-preview">
               {document?.content || "Содержимое документа отсутствует."}
             </div>
-            {detail.isError && (
-              <Typography.Text type="danger">
-                Не удалось загрузить полную версию документа. Показаны доступные
-                сведения из списка.
-              </Typography.Text>
-            )}
           </>
         )}
       </Modal>

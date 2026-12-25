@@ -12,7 +12,6 @@ import DocumentsPage from "./pages/DocumentsPage";
 import HrRequestsPage from "./pages/HrRequestsPage";
 import EmployeesPage from "./pages/EmployeesPage";
 import OrganizationPage from "./pages/OrganizationPage";
-import ManagerPage from "./pages/ManagerPage";
 import { Spin, Result } from "antd";
 
 function Protected({ children }) {
@@ -52,9 +51,7 @@ function WorkspaceRoutes() {
         <Route
           index
           element={
-            role === 3 ? (
-              <ManagerPage session={session} />
-            ) : admin ? (
+            admin ? (
               <EmployeesPage />
             ) : (
               <DashboardPage session={session} employee={employee.data} />
@@ -97,16 +94,6 @@ function WorkspaceRoutes() {
           element={
             hr || admin ? (
               <OrganizationPage />
-            ) : (
-              <Result status="403" title="Нет доступа" />
-            )
-          }
-        />
-        <Route
-          path="manager"
-          element={
-            role === 3 ? (
-              <ManagerPage session={session} />
             ) : (
               <Result status="403" title="Нет доступа" />
             )

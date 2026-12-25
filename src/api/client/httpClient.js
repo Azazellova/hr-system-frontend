@@ -19,18 +19,33 @@ httpClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status;
+
     if (status === 401) {
       sessionStorage.removeItem("hr_session");
-      if (!window.location.pathname.startsWith("/login"))
+
+      if (!window.location.pathname.startsWith("/login")) {
         window.location.assign("/login");
+      }
     }
-    const message =
-      error.response?.data?.message ||
-      error.response?.data?.error ||
-      error.message ||
-      "Ошибка запроса";
-    return Promise.reject(Object.assign(error, { userMessage: message }));
-  },
+
+    let userMessage = "Не удалось выполнить запрос";
+
+    if (error.response) {
+      userMessage =
+        error.response.data?.message ||
+        error.response.data?.error ||
+        `Ошибка сервера: ${status}`;
+    } else if (error.code === "ECONNABORTED") {
+      userMessage = "Сервер не ответил за отведённое время. Попробуйте ещё раз.";
+    } else if (error.request) {
+      userMessage = "Не удалось связаться с сервером. Проверьте подключение.";
+    }
+
+    return Promise.reject({
+      ...error,
+      userMessage,
+    });
+  }
 );
 
 export default httpClient;

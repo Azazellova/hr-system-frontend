@@ -43,3 +43,13 @@ export const statusColor = (status) =>
     REJECTED: "red",
     COMPLETED: "blue",
   })[status] || "default";
+
+export const documentTypeRu = (type) =>
+  ({
+    EMPLOYMENT_CONTRACT: "Трудовой договор",
+    HIRING_ORDER: "Приказ о приёме на работу",
+    INCREASE_ORDER: "Приказ о повышении",
+    SICK_LEAVE_CERTIFICATE: "Уведомление о больничном",
+    VACATION_ORDER: "Приказ о предоставлении отпуска",
+    DISMISSAL_ORDER: "Приказ об увольнении",
+  })[type] || type || "Документ";

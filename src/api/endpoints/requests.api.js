@@ -57,10 +57,10 @@ const paths = {
 export const requestsApi = {
   list: () => http.get("/hr/requests").then((r) => r.data),
   byEmployee: (id) => http.get(`/hr/requests/employee/${id}`).then((r) => r.data),
-  managerPending: () => http.get("/hr/requests/manager").then((r) => r.data),
-  managerApprove: (id) => http.post(`/hr/requests/${id}/manager-approve`).then((r) => r.data),
-  managerReject: (id) => http.post(`/hr/requests/${id}/manager-reject`).then((r) => r.data),
   get: (id) => http.get(`/hr/requests/${id}`).then((r) => r.data),
+  createPublicHiring: (values) =>
+    http.post("/public/hr/requests/hiring", buildHrRequestPayload("HIRING", values))
+      .then((r) => r.data),
   create: (type, values) => {
     const path = paths[type];
     if (!path) throw new Error(`Неизвестный тип кадровой заявки: ${type}`);

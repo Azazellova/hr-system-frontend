@@ -5,6 +5,5 @@ export const queryKeys = {
   positions: (departmentId) => ["positions", departmentId || "all"],
   requests: ["requests"],
   employeeRequests: (id) => ["requests", "employee", id],
-  managerRequests: ["requests", "manager"],
   documents: (id) => ["documents", id],
 };

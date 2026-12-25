@@ -42,6 +42,7 @@ export const employeesApi = {
   update: (id, values) =>
     http.put(`/employees/${id}`, toEmployeeRequest(values)).then((r) => r.data),
   remove: (id) => http.delete(`/employees/${id}`),
+  archive: (id) => http.post(`/employees/${id}/archive`).then((r) => r.data),
   changeStatus: (id, isActive) =>
     http.patch(`/employees/${id}/status`, null, { params: { isActive: Boolean(isActive) } })
       .then((r) => r.data),
