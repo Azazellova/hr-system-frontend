@@ -45,32 +45,58 @@ export default function RequestsPage({ session }) {
   });
   const create = useMutation({
     mutationFn: ({ type, payload }) => requestsApi.create(type, payload),
+
     onSuccess: () => {
       message.success("Заявка отправлена");
       setOpen(false);
       form.resetFields();
+
       qc.invalidateQueries({
         queryKey: queryKeys.employeeRequests(session.employeeId),
       });
       qc.invalidateQueries({ queryKey: queryKeys.requests });
     },
-    onError: (e) => message.error(e.userMessage || "Не удалось создать заявку"),
+
+    onError: (e) => {
+      console.error("Ошибка создания заявки:", e);
+      message.error(
+        e.userMessage ||
+        "Не удалось создать заявку"
+      );
+    },
+
+    onSettled: () => {
+      // Вызывается и при успехе, и при ошибке
+    },
   });
+  
   const type = Form.useWatch("type", form);
   const selectedDepartmentId = Form.useWatch("departmentId", form);
+  const roleId = Number(session?.roleId);
+  const isHr = roleId === 1;
+  const canCreate = roleId === 1 || roleId === 2;
+  const availableTypes = isHr
+    ? types
+    : types.filter((item) => ["VACATION", "SICK_LEAVE"].includes(item.value));
+  const people = useQuery({
+    queryKey: queryKeys.employees,
+    queryFn: employeesApi.list,
+    enabled: isHr && open,
+  });
   const departments = useQuery({
     queryKey: queryKeys.departments,
     queryFn: organizationApi.departments,
+    enabled: isHr && open && ["HIRING", "TRANSFER"].includes(type),
   });
   const positions = useQuery({
     queryKey: ["positions", selectedDepartmentId],
     queryFn: () => organizationApi.positions(selectedDepartmentId),
-    enabled: true,
+    enabled: isHr && open && ["HIRING", "TRANSFER", "INCREASE"].includes(type),
   });
   const submit = (v) => {
     const payload = {
       ...v,
-      employeeId: session.employeeId,
+      employeeId: isHr ? v.employeeId : session.employeeId,
       startDate: v.startDate?.format("YYYY-MM-DD"),
       endDate: v.endDate?.format("YYYY-MM-DD"),
       birthDate: v.birthDate?.format("YYYY-MM-DD"),
@@ -114,13 +140,15 @@ export default function RequestsPage({ session }) {
         title="Мои заявки"
         subtitle="Создавайте обращения и отслеживайте ход их рассмотрения."
         extra={
-          <Button
-            type="primary"
-            icon={<SolarIcon name="add-circle" />}
-            onClick={() => setOpen(true)}
-          >
-            Новая заявка
-          </Button>
+          canCreate ? (
+            <Button
+              type="primary"
+              icon={<SolarIcon name="add-circle" />}
+              onClick={() => setOpen(true)}
+            >
+              Новая заявка
+            </Button>
+          ) : null
         }
       />
       <Card className="content-card table-card">
@@ -203,15 +231,21 @@ export default function RequestsPage({ session }) {
           form={form}
           layout="vertical"
           onFinish={submit}
-          initialValues={{ type: "VACATION" }}
+          initialValues={{ type: "VACATION", employeeId: session.employeeId }}
         >
           <Form.Item
             name="type"
             label="Тип заявки"
             rules={[{ required: true }]}
           >
-            <Select options={types} />
+            <Select options={availableTypes} />
           </Form.Item>
+          {isHr && type !== "HIRING" && (
+            <Form.Item name="employeeId" label="Сотрудник" rules={[{ required: true }]}>
+              <Select showSearch optionFilterProp="label"
+                options={(people.data || []).map((p) => ({ value: p.employeeId, label: `${fullName(p)} · №${p.employeeId}` }))} />
+            </Form.Item>
+          )}
           {type === "HIRING" && (
             <>
               <Form.Item name="lastName" label="Фамилия" rules={[{ required: true, min: 2, max: 100 }]}>

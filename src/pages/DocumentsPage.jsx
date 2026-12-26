@@ -4,9 +4,7 @@ import {
   Empty,
   Modal,
   Table,
-  Typography,
   message,
-  Skeleton,
 } from "antd";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -14,6 +12,7 @@ import { documentsApi } from "../api/endpoints/documents.api";
 import { queryKeys } from "../api/cache/queryKeys";
 import PageHeader from "../components/PageHeader";
 import SolarIcon from "../components/SolarIcon";
+import DocumentSheet from "../components/DocumentSheet";
 import { dateRu, documentTypeRu } from "../utils/format";
 
 export default function DocumentsPage({ session }) {
@@ -81,26 +80,15 @@ export default function DocumentsPage({ session }) {
         )}
       </Card>
       <Modal
-        title={document?.title || "Документ"}
         open={!!selected}
         onCancel={() => setSelected(null)}
-        footer={<Button onClick={() => setSelected(null)}>Закрыть</Button>}
-        width={760}
+        width={820}
+        footer={[
+          <Button key="print" onClick={() => window.print()}>Печать</Button>,
+          <Button key="close" type="primary" onClick={() => setSelected(null)}>Закрыть</Button>,
+        ]}
       >
-        {docs.isLoading ? (
-          <Skeleton active />
-        ) : (
-          <>
-            <Typography.Paragraph type="secondary">
-              Создан: {dateRu(document?.creationDate)} · Тип:{" "}
-              {documentTypeRu(document?.documentType)} · Статус:{" "}
-              {document?.status || "—"}
-            </Typography.Paragraph>
-            <div className="document-preview">
-              {document?.content || "Содержимое документа отсутствует."}
-            </div>
-          </>
-        )}
+        {document && <DocumentSheet document={document} />}
       </Modal>
     </>
   );

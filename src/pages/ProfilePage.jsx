@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Card, Col, Row, Skeleton, Tag, Alert } from "antd";
 import { useQuery } from "@tanstack/react-query";
 import PageHeader from "../components/PageHeader";
+import AbsencePeriods from "../components/AbsencePeriods";
 import RequestStatus from "../components/RequestStatus";
 import { requestsApi } from "../api/endpoints/requests.api";
 import { queryKeys } from "../api/cache/queryKeys";
@@ -149,6 +150,7 @@ export default function ProfilePage({ employee, loading }) {
               )}
             </div>
           </Card>
+          <AbsencePeriods requests={requests.data} title="Отпуска и больничные" />
         </Col>
       </Row>
     </>

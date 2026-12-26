@@ -11,21 +11,27 @@ import {
   Switch,
   Table,
   Tag,
+  Typography,
   message,
 } from "antd";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { employeesApi } from "../api/endpoints/employees.api";
+import { authApi } from "../api/endpoints/auth.api";
 import { requestsApi } from "../api/endpoints/requests.api";
 import { organizationApi } from "../api/endpoints/organization.api";
 import { queryKeys } from "../api/cache/queryKeys";
 import PageHeader from "../components/PageHeader";
 import SolarIcon from "../components/SolarIcon";
+import { absencesOf, absenceText } from "../utils/absence";
 import { dateRu, fullName } from "../utils/format";
 export default function EmployeesPage() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState("");
+  const [credentials, setCredentials] = useState(null);
   const [form] = Form.useForm();
+  const isHr = Number(JSON.parse(sessionStorage.getItem("hr_session") || "null")?.roleId) === 1;
+  const [issued, setIssued] = useState(null);
   const people = useQuery({
     queryKey: queryKeys.employees,
     queryFn: employeesApi.list,
@@ -45,12 +51,20 @@ export default function EmployeesPage() {
   const update = useMutation({
     mutationFn: ({ id, payload }) =>
       id ? employeesApi.update(id, payload) : employeesApi.create(payload),
-    onSuccess: () => {
+    onSuccess: (saved, { id }) => {
       message.success("Карточка сотрудника сохранена");
+      if (!id && isHr) createAccount.mutate(saved.employeeId);
+      if (!id && !isHr) message.info("Учётную запись для нового сотрудника может создать только HR");
       setEditing(null);
       qc.invalidateQueries({ queryKey: queryKeys.employees });
     },
     onError: (e) => message.error(e.userMessage || "Ошибка сохранения"),
+  });
+  const createAccount = useMutation({
+    mutationFn: (employeeId) =>
+      authApi.createAccount({ employeeId, roleId: 2, login: `employee${employeeId}` }),
+    onSuccess: (data) => setIssued(data),
+    onError: (e) => message.error(`Учётная запись не создана: ${e.userMessage}`),
   });
   const status = useMutation({
     mutationFn: ({ id, active }) => employeesApi.changeStatus(id, active),
@@ -58,6 +72,28 @@ export default function EmployeesPage() {
     onError: (e) =>
       message.error(e.userMessage || "Не удалось изменить статус"),
   });
+  const loadCredentials = useMutation({
+    mutationFn: (employeeId) => authApi.temporaryPassword(employeeId),
+    onSuccess: (data, employeeId) => {
+      setCredentials({
+        login: data.login || `employee${employeeId}`,
+        temporaryPassword: data.temporaryPassword,
+      });
+    },
+    onError: (e) =>
+      message.error(
+        e.userMessage ||
+          "Временный пароль недоступен. Возможно, сотрудник уже сменил его.",
+      ),
+  });
+  const copyValue = async (value, label) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      message.success(`${label} скопирован`);
+    } catch {
+      message.error("Не удалось скопировать данные");
+    }
+  };
   const filtered = useMemo(
     () =>
       (people.data || []).filter(
@@ -69,6 +105,8 @@ export default function EmployeesPage() {
   );
   const open = (p) => {
     setEditing(p || {});
+    setCredentials(null);
+    loadCredentials.reset();
     form.setFieldsValue(
       p
         ? { ...p }
@@ -128,6 +166,14 @@ export default function EmployeesPage() {
           {workStatus(r)}
         </Tag>
       ),
+    },
+    {
+      title: "Отсутствие",
+      render: (_, r) => {
+        const next = absencesOf(requests.data).find(
+          (a) => a.employeeId === r.employeeId && a.phase !== "past");
+        return next ? absenceText(next) : "—";
+      },
     },
     {
       title: "Доступ",
@@ -205,7 +251,7 @@ export default function EmployeesPage() {
             dataSource={filtered}
             loading={people.isLoading}
             pagination={{ pageSize: 8, showSizeChanger: false }}
-            scroll={{ x: 800 }}
+            scroll={{ x: 1000 }}
           />
         ) : (
           <Empty description="Сотрудники не найдены" />
@@ -218,7 +264,11 @@ export default function EmployeesPage() {
             : "Новый сотрудник"
         }
         open={editing !== null}
-        onCancel={() => setEditing(null)}
+        onCancel={() => {
+          setEditing(null);
+          setCredentials(null);
+          loadCredentials.reset();
+        }}
         onOk={() => form.submit()}
         okText="Сохранить"
         confirmLoading={update.isPending}
@@ -313,7 +363,65 @@ export default function EmployeesPage() {
           >
             <Switch />
           </Form.Item>
+          {editing?.employeeId && isHr && (
+              <Card size="small" title="Данные для входа в систему">
+                {credentials ? (
+                  <Space direction="vertical" style={{ width: "100%" }}>
+                    <Space.Compact style={{ width: "100%" }}>
+                      <Input value={credentials.login} readOnly />
+                      <Button
+                        onClick={() => copyValue(credentials.login, "Логин")}
+                      >
+                        Копировать
+                      </Button>
+                    </Space.Compact>
+                    <Space.Compact style={{ width: "100%" }}>
+                      <Input.Password
+                        value={credentials.temporaryPassword}
+                        readOnly
+                      />
+                      <Button
+                        onClick={() =>
+                          copyValue(
+                            credentials.temporaryPassword,
+                            "Временный пароль",
+                          )
+                        }
+                      >
+                        Копировать
+                      </Button>
+                    </Space.Compact>
+                    <span>
+                      Передайте данные сотруднику. После смены временного
+                      пароля он больше не будет доступен HR.
+                    </span>
+                  </Space>
+                ) : (
+                  <Button
+                    type="primary"
+                    loading={loadCredentials.isPending}
+                    onClick={() =>
+                      loadCredentials.mutate(editing.employeeId)
+                    }
+                  >
+                    Показать логин и временный пароль
+                  </Button>
+                )}
+                {!credentials && (
+                  <Button style={{ marginLeft: 8 }} loading={createAccount.isPending}
+                    onClick={() => createAccount.mutate(editing.employeeId)}>
+                    Создать учётную запись
+                  </Button>
+                )}
+              </Card>
+            )}
         </Form>
+      </Modal>
+      <Modal title="Данные для входа нового сотрудника" open={!!issued} maskClosable={false}
+        onCancel={() => setIssued(null)}
+        footer={<Button type="primary" onClick={() => setIssued(null)}>Я передал данные</Button>}>
+        <p>Логин: <Typography.Text copyable strong>{issued?.login}</Typography.Text></p>
+        <p>Временный пароль: <Typography.Text copyable strong>{issued?.temporaryPassword}</Typography.Text></p>
       </Modal>
     </>
   );

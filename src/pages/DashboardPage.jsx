@@ -16,6 +16,7 @@ import { requestsApi } from "../api/endpoints/requests.api";
 import { documentsApi } from "../api/endpoints/documents.api";
 import { queryKeys } from "../api/cache/queryKeys";
 import PageHeader from "../components/PageHeader";
+import AbsencePeriods from "../components/AbsencePeriods";
 import RequestStatus from "../components/RequestStatus";
 import SolarIcon from "../components/SolarIcon";
 import { dateRu, fullName, requestTypeRu } from "../utils/format";
@@ -24,7 +25,7 @@ export default function DashboardPage({ session, employee }) {
   const nav = useNavigate();
   const hr = Number(session.roleId) === 1;
   const req = useQuery({
-    queryKey: queryKeys.requests,
+    queryKey: hr ? queryKeys.requests : queryKeys.employeeRequests(session.employeeId),
     queryFn: () =>
       hr ? requestsApi.list() : requestsApi.byEmployee(session.employeeId),
   });
@@ -139,6 +140,12 @@ export default function DashboardPage({ session, employee }) {
           </Col>
         )}
       </Row>
+      <AbsencePeriods
+        requests={req.data}
+        hidePast
+        title={hr ? "Кто в отпуске или болеет" : "Мои отпуска и больничные"}
+        nameOf={hr ? (id) => fullName((people.data || []).find((p) => p.employeeId === id) || {}) : undefined}
+      />
       <Row gutter={[18, 18]} className="dashboard-grid">
         <Col xs={24} xl={16}>
           <Card

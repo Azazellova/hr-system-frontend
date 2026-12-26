@@ -1017,3 +1017,18 @@ input {
     padding: 3px 4px;
   }
 }
+
+.paper { background: #fff; color: #111; margin: 28px auto 8px; padding: 56px 56px 48px 72px;
+  min-height: 900px; border: 1px solid #d9d9d9; box-shadow: 0 2px 12px #0002;
+  font: 15px/1.65 "Times New Roman", "PT Serif", serif; }
+.paper h2 { text-align: center; font-size: 18px; margin: 0 0 20px; }
+.paper-meta, .paper-sign { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.paper-body { white-space: pre-wrap; margin-top: 28px; }
+.paper-sign { margin-top: 72px; }
+@media (max-width: 680px) { .paper { padding: 24px 18px; min-height: 0; } }
+@media print {
+  body * { visibility: hidden; }
+  .paper, .paper * { visibility: visible; }
+  .ant-modal, .ant-modal-content { position: static !important; transform: none !important; }
+  .paper { position: absolute; left: 0; top: 0; width: 100%; margin: 0; border: 0; box-shadow: none; }
+}

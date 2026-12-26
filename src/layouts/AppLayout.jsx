@@ -139,9 +139,7 @@ export default function AppLayout({ session, employee, children }) {
                       ? "Администратор"
                       : isHr
                         ? "HR-специалист"
-                        : isManager
-                          ? "Руководитель"
-                          : "Сотрудник"}
+                        : "Сотрудник"}
                   </small>
                 </span>
                 <SolarIcon name="alt-arrow-down" size={16} />

@@ -31,7 +31,9 @@ httpClient.interceptors.response.use(
     let userMessage = "Не удалось выполнить запрос";
 
     if (error.response) {
+      const details = error.response.data?.details;
       userMessage =
+        (typeof details === "string" ? details : details && Object.values(details).join("; ")) ||
         error.response.data?.message ||
         error.response.data?.error ||
         `Ошибка сервера: ${status}`;
